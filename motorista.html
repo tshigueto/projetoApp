@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Painel do Motorista</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; padding: 20px; background: #e9ecef; }
+        .container { max-width: 600px; margin: auto; }
+        .header { background: #343a40; color: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; text-align: center; }
+        .rota-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        .status-badge { padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; background: #ffc107; }
+        .btn-foto { width: 100%; padding: 12px; margin-top: 10px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .btn-chegada { background: #17a2b8; color: white; }
+        .btn-saida { background: #28a745; color: white; }
+        .foto-preview { margin-top: 10px; color: #666; font-size: 12px; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h2 id="bemVindo">Carregando...</h2>
+        <p id="placaMotorista"></p>
+    </div>
+
+    <div id="listaRotas">
+        <!-- As rotas atribuídas aparecerão aqui -->
+    </div>
+</div>
+
+<script>
+    // 1. Recupera os dados do motorista que logou no index.html
+    const usuario = JSON.parse(localStorage.getItem('usuarioLogado'));
+
+    if (!usuario || usuario.tipoPerfil !== 'MOTORISTA') {
+        alert("Acesso negado!");
+        window.location.href = 'index.html';
+    }
+
+    document.getElementById('bemVindo').innerText = `Olá, ${usuario.nome}`;
+    document.getElementById('placaMotorista').innerText = `Caminhão: ${usuario.placaCaminhao}`;
+
+    // 2. Busca apenas as rotas deste motorista
+    async function carregarRotas() {
+        const res = await fetch(`http://localhost:8080/api/motorista/rotas/${usuario.id}`);
+        const rotas = await res.json();
+        const div = document.getElementById('listaRotas');
+        
+        if (rotas.length === 0) {
+            div.innerHTML = "<p style='text-align:center'>Nenhuma rota atribuída para você no momento.</p>";
+            return;
+        }
+
+        div.innerHTML = rotas.map(r => `
+            <div class="rota-card">
+                <span class="status-badge">${r.status}</span>
+                <h3>Destino: ${r.destino}</h3>
+                <p>Origem: ${r.origem}</p>
+                
+                <hr>
+                
+                <button class="btn-foto btn-chegada" onclick="enviarFoto(${r.id}, 'CHEGADA')">
+                    ${r.fotoChegada ? '✅ Foto Chegada Enviada' : '📷 Inserir Foto Chegada'}
+                </button>
+                
+                <button class="btn-foto btn-saida" onclick="enviarFoto(${r.id}, 'SAIDA')">
+                    ${r.fotoSaida ? '✅ Foto Saída Enviada' : '📷 Inserir Foto Saída'}
+                </button>
+
+                <div class="foto-preview">
+                    ${r.fotoChegada ? 'Link Chegada: ' + r.fotoChegada.substring(0,25) + '...' : ''}<br>
+                    ${r.fotoSaida ? 'Link Saída: ' + r.fotoSaida.substring(0,25) + '...' : ''}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    // 3. Função para simular o envio da foto (por link)
+    async function enviarFoto(rotaId, tipo) {
+        const urlFoto = prompt(`Cole o link da foto de ${tipo}:`);
+        if (!urlFoto) return;
+
+        const parametro = tipo === 'CHEGADA' ? `fotoChegada=${urlFoto}` : `fotoSaida=${urlFoto}`;
+        
+        try {
+            const res = await fetch(`http://localhost:8080/api/motorista/rotas/${rotaId}/fotos?${parametro}`, {
+                method: 'PATCH'
+            });
+            if (res.ok) {
+                alert("Foto registrada com sucesso!");
+                carregarRotas();
+            }
+        } catch (e) {
+            alert("Erro ao conectar com o servidor.");
+        }
+    }
+
+    carregarRotas();
+</script>
+
+</body>
+</html>

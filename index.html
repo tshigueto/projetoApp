@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Logística - Login</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background: #f0f2f5; }
+        .login-card { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); width: 350px; text-align: center; }
+        h2 { color: #333; margin-bottom: 25px; }
+        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 16px; }
+        button { width: 100%; padding: 12px; background: #007bff; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: bold; transition: 0.3s; }
+        button:hover { background: #0056b3; }
+        .msg { margin-top: 20px; font-size: 14px; min-height: 20px; }
+        .hidden { display: none; }
+        .first-access-box { background: #e7f3ff; padding: 15px; border-radius: 8px; margin-top: 15px; border: 1px solid #b3d7ff; }
+    </style>
+</head>
+<body>
+
+<div class="login-card">
+    <h2>Logística Central</h2>
+    
+    <!-- ETAPA 1: Identificar E-mail -->
+    <div id="step-email">
+        <input type="email" id="email" placeholder="Digite seu e-mail">
+        <button onclick="verificarUsuario()">Prosseguir</button>
+    </div>
+
+    <!-- ETAPA 2: Primeiro Acesso (Criar Senha) -->
+    <div id="step-first-access" class="hidden">
+        <div class="first-access-box">
+            <p style="color: #0056b3; margin-top: 0;"><b>Primeiro Acesso Detectado!</b></p>
+            <input type="password" id="new-password" placeholder="Crie uma senha forte">
+            <button style="background: #28a745;" onclick="finalizarPrimeiroAcesso()">Cadastrar e Entrar</button>
+        </div>
+    </div>
+
+    <!-- ETAPA 3: Login Normal (Já tem senha) -->
+    <div id="step-login" class="hidden">
+        <input type="password" id="password" placeholder="Sua senha">
+        <button onclick="realizarLogin()">Entrar no Sistema</button>
+    </div>
+
+    <div id="mensagem" class="msg"></div>
+</div>
+
+<script>
+    let usuarioAtual = null;
+
+    // 1. Verifica se o e-mail existe no banco
+    async function verificarUsuario() {
+        const email = document.getElementById('email').value;
+        const msg = document.getElementById('mensagem');
+        
+        try {
+            const response = await fetch('http://localhost:8080/api/login/verificar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email })
+            });
+
+            if (response.ok) {
+                usuarioAtual = await response.json();
+                
+                if (!usuarioAtual.ativo) {
+                    msg.innerHTML = '<b style="color:red">Conta desativada. Fale com a Logrisk.</b>';
+                    return;
+                }
+
+                document.getElementById('step-email').classList.add('hidden');
+                
+                if (usuarioAtual.primeiroAcesso) {
+                    document.getElementById('step-first-access').classList.remove('hidden');
+                } else {
+                    document.getElementById('step-login').classList.remove('hidden');
+                }
+                msg.innerHTML = '';
+            } else {
+                msg.innerHTML = '<b style="color:red">E-mail não cadastrado.</b>';
+            }
+        } catch (e) {
+            msg.innerHTML = '<b style="color:red">Erro ao conectar com o servidor Java.</b>';
+        }
+    }
+
+    // 2. Salva a senha do primeiro acesso e entra
+    async function finalizarPrimeiroAcesso() {
+        const senha = document.getElementById('new-password').value;
+        const msg = document.getElementById('mensagem');
+        
+        if (!senha) return alert("Crie uma senha!");
+
+        try {
+            const response = await fetch(`http://localhost:8080/api/login/primeiro-acesso/${usuarioAtual.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: senha 
+            });
+
+            if (response.ok) {
+                alert("Senha cadastrada com sucesso!");
+                usuarioAtual.primeiroAcesso = false;
+                redirecionar(); 
+            } else {
+                msg.innerHTML = '<b style="color:red">Erro ao salvar senha.</b>';
+            }
+        } catch (e) {
+            msg.innerHTML = '<b style="color:red">Erro de conexão com o Java.</b>';
+        }
+    }
+
+    // 3. Valida a senha para usuários já cadastrados
+    async function realizarLogin() {
+        const senhaDigitada = document.getElementById('password').value;
+        const msg = document.getElementById('mensagem');
+        
+        try {
+            const response = await fetch('http://localhost:8080/api/login/entrar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    email: usuarioAtual.email, 
+                    senha: senhaDigitada 
+                })
+            });
+
+            if (response.ok) {
+                usuarioAtual = await response.json();
+                redirecionar(); 
+            } else {
+                msg.innerHTML = `<b style="color:red">Senha incorreta!</b>`;
+            }
+        } catch (e) {
+            msg.innerHTML = '<b style="color:red">Erro ao validar no servidor.</b>';
+        }
+    }
+
+    // 4. Encaminha para a página correta baseada no Perfil
+    function redirecionar() {
+        localStorage.setItem('usuarioLogado', JSON.stringify(usuarioAtual));
+        const perfil = usuarioAtual.tipoPerfil;
+        
+        if (perfil === 'LOGRISK') window.location.href = 'logrisk.html';
+        else if (perfil === 'CARGILL') window.location.href = 'cargill.html';
+        else if (perfil === 'MOTORISTA') window.location.href = 'motorista.html';
+        else alert("Perfil desconhecido!");
+    }
+</script>
+
+</body>
+</html>

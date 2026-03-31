@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Painel LOGRISK - Master</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; padding: 20px; background: #f4f7f6; }
+        .section { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        h2 { color: #333; border-bottom: 2px solid #333; padding-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background: #333; color: white; }
+        input, select { padding: 10px; border: 1px solid #ccc; border-radius: 4px; margin-right: 10px; }
+        button { padding: 10px 15px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-edit { background: #ffc107; color: black; font-size: 11px; padding: 5px; cursor: pointer; border: none; border-radius: 3px; }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+        .perfil-LOGRISK { background: #eee; color: #333; }
+        .perfil-CARGILL { background: #e3f2fd; color: #0d47a1; }
+        .perfil-MOTORISTA { background: #f1f8e9; color: #33691e; }
+    </style>
+</head>
+<body>
+
+    <div class="section">
+        <h2>1. Gestão de Usuários (Cadastrar)</h2>
+        <input type="email" id="novoEmail" placeholder="E-mail do novo usuário">
+        <select id="novoPerfil">
+            <option value="CARGILL">CARGILL</option>
+            <option value="MOTORISTA">MOTORISTA</option>
+        </select>
+        <button onclick="cadastrarUsuario()">Cadastrar Perfil</button>
+    </div>
+
+    <div class="section">
+        <h2>2. Usuários Cadastrados</h2>
+        <button onclick="carregarUsuarios()">Atualizar Lista</button>
+        <table id="tabelaUsuarios">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Perfil</th>
+                    <th>Nome</th>
+                    <th>E-mail</th>
+                    <th>Placa</th>
+                    <th>Status</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <script>
+        const API = "http://localhost:8080/api";
+
+        async function carregarUsuarios() {
+            try {
+                const res = await fetch(`${API}/logrisk/usuarios`);
+                const usuarios = await res.json();
+                const corpo = document.querySelector('#tabelaUsuarios tbody');
+                corpo.innerHTML = '';
+
+                usuarios.forEach(u => {
+                    const placaExibida = u.tipoPerfil === 'MOTORISTA' ? (u.placaCaminhao || '---') : 'N/A';
+                    
+                    corpo.innerHTML += `
+                        <tr>
+                            <td>${u.id}</td>
+                            <td><span class="badge perfil-${u.tipoPerfil}">${u.tipoPerfil}</span></td>
+                            <td>${u.nome || '<i>Pendente</i>'}</td>
+                            <td>${u.email}</td>
+                            <td>${placaExibida}</td>
+                            <td>${u.ativo ? '✅ Ativo' : '❌ Inativo'}</td>
+                            <td>
+                                <button class="btn-edit" onclick="editar('${u.id}', '${u.tipoPerfil}', '${u.nome}')">Editar</button>
+                            </td>
+                        </tr>`;
+                });
+            } catch (err) {
+                console.error("Erro ao carregar:", err);
+            }
+        }
+
+        async function editar(id, perfil, nomeAtual) {
+            const novoNome = prompt("Digite o novo nome:", (nomeAtual === 'null' || !nomeAtual) ? '' : nomeAtual);
+            if (novoNome === null) return;
+
+            // CORREÇÃO: ID como número para o Jackson/Spring mapear corretamente
+            let dados = { 
+                id: parseInt(id), 
+                nome: novoNome 
+            };
+
+            if (perfil === 'MOTORISTA') {
+                const novaPlaca = prompt("Digite a placa do caminhão:");
+                if (novaPlaca !== null) dados.placaCaminhao = novaPlaca;
+            }
+
+            try {
+                // CORREÇÃO: URL sem o "/editar", batendo com seu @PostMapping Java
+                const res = await fetch(`${API}/logrisk/usuarios`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(dados)
+                });
+
+                if (res.ok) {
+                    alert("Atualizado com sucesso!");
+                    carregarUsuarios();
+                } else {
+                    alert("Erro ao salvar: status " + res.status);
+                }
+            } catch (error) {
+                alert("Erro de conexão. Verifique o CORS e se o servidor Java está ativo.");
+            }
+        }
+
+        async function cadastrarUsuario() {
+            const email = document.getElementById('novoEmail').value;
+            const perfil = document.getElementById('novoPerfil').value;
+            
+            if(!email) return alert("Digite um e-mail!");
+
+            await fetch(`${API}/logrisk/usuarios`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, tipoPerfil: perfil, ativo: true, primeiroAcesso: true })
+            });
+            
+            document.getElementById('novoEmail').value = '';
+            carregarUsuarios();
+        }
+
+        window.onload = carregarUsuarios;
+    </script>
+</body>
+</html>
+
+
+
+<!--
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Painel LOGRISK - Master</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; padding: 20px; background: #f4f7f6; }
+        .section { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        h2 { color: #333; border-bottom: 2px solid #333; padding-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background: #333; color: white; }
+        input, select { padding: 10px; border: 1px solid #ccc; border-radius: 4px; margin-right: 10px; }
+        button { padding: 10px 15px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-edit { background: #ffc107; color: black; font-size: 11px; padding: 5px; }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+        .perfil-LOGRISK { background: #eee; color: #333; }
+        .perfil-CARGILL { background: #e3f2fd; color: #0d47a1; }
+        .perfil-MOTORISTA { background: #f1f8e9; color: #33691e; }
+    </style>
+</head>
+<body>
+
+    <div class="section">
+        <h2>1. Gestão de Usuários (Cadastrar)</h2>
+        <input type="email" id="novoEmail" placeholder="E-mail do novo usuário">
+        <select id="novoPerfil">
+            <option value="CARGILL">CARGILL</option>
+            <option value="MOTORISTA">MOTORISTA</option>
+        </select>
+        <button onclick="cadastrarUsuario()">Cadastrar Perfil</button>
+    </div>
+
+    <div class="section">
+        <h2>2. Usuários Cadastrados</h2>
+        <button onclick="carregarUsuarios()">Atualizar Lista</button>
+        <table id="tabelaUsuarios">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Perfil</th>
+                    <th>Nome</th>
+                    <th>E-mail</th>
+                    <th>Placa</th>
+                    <th>Status</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <script>
+        const API = "http://localhost:8080/api";
+
+        async function carregarUsuarios() {
+            const res = await fetch(`${API}/logrisk/usuarios`);
+            const usuarios = await res.json();
+            const corpo = document.querySelector('#tabelaUsuarios tbody');
+            corpo.innerHTML = '';
+
+            usuarios.forEach(u => {
+                // Lógica da Placa: Se for Motorista mostra a placa, senão "N/A"
+                const placaExibida = u.tipoPerfil === 'MOTORISTA' ? (u.placaCaminhao || '---') : 'N/A';
+                
+                corpo.innerHTML += `
+                    <tr>
+                        <td>${u.id}</td>
+                        <td><span class="badge perfil-${u.tipoPerfil}">${u.tipoPerfil}</span></td>
+                        <td>${u.nome || '<i>Pendente</i>'}</td>
+                        <td>${u.email}</td>
+                        <td>${placaExibida}</td>
+                        <td>${u.ativo ? '✅ Ativo' : '❌ Inativo'}</td>
+                        <td>
+                            <button class="btn-edit" onclick="editar('${u.id}', '${u.tipoPerfil}', '${u.nome}')">Editar</button>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        async function editar(id, perfil, nomeAtual) {
+            const novoNome = prompt("Digite o novo nome:", nomeAtual === 'null' ? '' : nomeAtual);
+            if (novoNome === null) return;
+
+            let dados = { id: id, nome: novoNome };
+
+            // Só pede placa se for motorista
+            if (perfil === 'MOTORISTA') {
+                const novaPlaca = prompt("Digite a placa do caminhão:");
+                if (novaPlaca !== null) dados.placaCaminhao = novaPlaca;
+            }
+
+            const res = await fetch(`${API}/logrisk/usuarios/editar`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dados)
+            });
+
+            if (res.ok) {
+                alert("Atualizado com sucesso!");
+                carregarUsuarios();
+            }
+        }
+
+        async function cadastrarUsuario() {
+            const email = document.getElementById('novoEmail').value;
+            const perfil = document.getElementById('novoPerfil').value;
+            await fetch(`${API}/logrisk/usuarios`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, tipoPerfil: perfil, ativo: true, primeiroAcesso: true })
+            });
+            carregarUsuarios();
+        }
+
+        window.onload = carregarUsuarios;
+    </script>
+</body>
+</html>
+-->
